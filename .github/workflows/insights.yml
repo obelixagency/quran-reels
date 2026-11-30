@@ -48,6 +48,9 @@ jobs:
           EN_YT_CLIENT_ID: ${{ secrets.EN_YT_CLIENT_ID || secrets.YT_CLIENT_ID }}
           EN_YT_CLIENT_SECRET: ${{ secrets.EN_YT_CLIENT_SECRET || secrets.YT_CLIENT_SECRET }}
           EN_YT_REFRESH_TOKEN: ${{ secrets.EN_YT_REFRESH_TOKEN }}
+          CF_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ vars.CF_KV_NAMESPACE_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: pip install -q requests && python scripts/insights.py
       - name: Save stats.json + insights_report.md
         env:
