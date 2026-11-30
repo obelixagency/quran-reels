@@ -142,18 +142,14 @@ def read_key(full_key):
 
 
 LONG_HISTORY_KEY = "quran-long-videos/long_history.json"
-LONG_HISTORY_RAW = "https://raw.githubusercontent.com/obelixagency/quran-long-videos/main/long_history.json"
 
 
 def long_history():
-    """History of quran-long-videos: from Cloudflare KV, the old copy in that repo only as a fallback."""
-    try:
-        b = read_key(LONG_HISTORY_KEY)
-        if b:
-            return json.loads(b)
-    except (RuntimeError, ValueError) as e:
-        print(f"long_history.json from KV: {type(e).__name__} – using the repo copy")
-    return requests.get(LONG_HISTORY_RAW, timeout=30).json()
+    """History of quran-long-videos, from Cloudflare KV (the repo no longer keeps a copy)."""
+    b = read_key(LONG_HISTORY_KEY)
+    if not b:
+        raise RuntimeError("long_history.json is not in Cloudflare KV (or KV is not configured)")
+    return json.loads(b)
 
 
 def saved_at(f):
