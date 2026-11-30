@@ -5,10 +5,12 @@ import { parseCrons, due, tick } from "./scheduler.js";
 
 const WF = ["daily-adhkar", "daily-post", "daily-reel", "daily-short", "serenity-adhkar", "serenity-post", "serenity-reels"];
 const files = Object.fromEntries(WF.map((w) => [`${w}.yml`, readFileSync(`.github/workflows/${w}.yml`, "utf8")]));
+// quran-long-videos/.github/workflows/long-video.yml (its four cron lines)
+files["long-video.yml"] = ['    - cron: "5 5 * * *"', '    - cron: "5 12 * * *"', '    - cron: "5 17 * * *"', '    - cron: "5 0 * * *"'].join("\n");
 
 // every cron line of the repo is found
 const all = Object.entries(files).flatMap(([wf, t]) => parseCrons(t).map(([h, m]) => ["obelixagency/quran-reels", wf, h, m]));
-assert.equal(all.length, 12, "12 publishing slots a day");
+assert.equal(all.length, 16, "12 quran-reels slots + 4 long videos a day");
 
 // due(): exact minute, 9 minutes late, 10 minutes late (not due), midnight wrap
 const at = (s) => new Date(s + "Z");
@@ -42,6 +44,16 @@ await tick(env, at("2026-11-28T01:07"));
 assert.deepEqual(JSON.parse(calls.filter(([u]) => u.endsWith("/dispatches"))[2][1].body).inputs, { kind: "recited", publish: "true" });
 await tick(env, at("2026-11-28T04:23"));
 assert.deepEqual(JSON.parse(calls.filter(([u]) => u.endsWith("/dispatches"))[3][1].body).inputs, { session: "morning", publish: "true" });
+// long videos: same inputs as the long-videos watchdog
+for (const [hh, inputs] of [["05:05", { channel: "ar", slot: "1", publish: "true" }], ["12:05", { channel: "en", slot: "1", publish: "true" }],
+                            ["17:05", { channel: "ar", slot: "2", publish: "true" }], ["00:05", { channel: "en", slot: "2", publish: "true" }]]) {
+  const before = calls.length;
+  await tick(env, at(`2026-11-29T${hh}`));
+  const d = calls.slice(before).filter(([u]) => u.endsWith("/dispatches"));
+  assert.equal(d.length, 1, `one dispatch at ${hh}`);
+  assert.match(d[0][0], /quran-long-videos\/actions\/workflows\/long-video\.yml\/dispatches$/);
+  assert.deepEqual(JSON.parse(d[0][1].body).inputs, inputs);
+}
 // failed dispatch is not marked done, so the next minute retries
 globalThis.fetch = async (url) => (url.includes("/contents/") ? new Response("") : new Response(null, { status: 401 }));
 const log = await tick(env, at("2026-11-28T07:47"));

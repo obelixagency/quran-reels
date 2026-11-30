@@ -15,6 +15,10 @@ const REPOS = {
     "serenity-post.yml": () => ({ publish: "true" }),
     "serenity-reels.yml": (h) => ({ kind: h <= 3 ? "recited" : h >= 15 && h <= 20 ? "quran" : "sunnah", publish: "true" }),
   },
+  // same inputs the long-videos watchdog uses: 5 → ar 1, 12 → en 1, 17 → ar 2, 0 → en 2
+  "obelixagency/quran-long-videos": {
+    "long-video.yml": (h) => ({ channel: h === 5 || h === 17 ? "ar" : "en", slot: h === 5 || h === 12 ? "1" : "2", publish: "true" }),
+  },
 };
 const WINDOW_MIN = 10;          // a slot is started in the first 10 minutes after its time, once
 const CRON_RE = /^\s*- cron: "(\d+) (\d+) \* \* \*"(.*)$/;
