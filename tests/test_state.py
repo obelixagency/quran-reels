@@ -160,3 +160,18 @@ def test_push_fails_if_kv_never_shows_the_new_value(kv):
     state.requests.request = lambda m, u, **kw: (Resp(200, b"old") if m == "GET" and "/values/" in u else real(m, u, **kw))
     (root / "promoted_long.json").write_text('{"done": ["x"]}')
     assert state.main(["push", "promoted_long.json"]) == 1
+
+
+def test_long_history_comes_from_kv(kv, monkeypatch):
+    fake, root = kv
+    fake.values["quran-long-videos%2Flong_history.json"] = b'{"videos": [{"video_id": "kv"}]}'
+    monkeypatch.setattr(state.requests, "get", lambda *a, **k: pytest.fail("raw copy not needed"))
+    assert state.long_history()["videos"][0]["video_id"] == "kv"
+
+
+def test_long_history_falls_back_to_the_repo_copy(kv, monkeypatch):
+    class R:
+        def json(self):
+            return {"videos": [{"video_id": "raw"}]}
+    monkeypatch.setattr(state.requests, "get", lambda *a, **k: R())
+    assert state.long_history()["videos"][0]["video_id"] == "raw"
