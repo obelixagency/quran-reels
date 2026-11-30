@@ -1,19 +1,19 @@
 """Shares each new long YouTube video on the matching Facebook page (a link post with the video preview).
 
-Runs at the end of every watchdog run. Reads the public long_history.json of quran-long-videos and
+Runs at the end of every watchdog run. Reads the long_history.json of quran-long-videos (Cloudflare KV) and
 remembers what it already shared in promoted_long.json. Per channel it shares only the newest video
 that is less than 12 h old, so a late run never floods the page.
 """
 import datetime as dt
 import json
 import os
+import sys
 from pathlib import Path
 
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE = ROOT / "promoted_long.json"
-SRC = "https://raw.githubusercontent.com/obelixagency/quran-long-videos/main/long_history.json"
 GRAPH = "https://graph.facebook.com/v23.0"
 PAGES = {"ar": ("FB_PAGE_ID", "FB_PAGE_TOKEN"), "en": ("EN_FB_PAGE_ID", "EN_FB_PAGE_TOKEN")}
 TEXT = {
@@ -26,7 +26,9 @@ MAX_AGE = dt.timedelta(hours=12)
 
 
 def main():
-    hist = requests.get(SRC, timeout=30).json()["videos"]
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import state
+    hist = state.long_history()["videos"]
     state = json.loads(STATE.read_text()) if STATE.exists() else {"shared": []}
     done = set(state["shared"])
     now = dt.datetime.now(dt.timezone.utc)

@@ -12,6 +12,7 @@ Errors are never swallowed silently: they are stored on the entry ("error") and 
 """
 import datetime as dt
 import json
+import sys
 import os
 import statistics
 from pathlib import Path
@@ -243,8 +244,9 @@ def report(stats, check_res, problems):
 def main():
     stats = json.loads(STATS.read_text()) if STATS.exists() else {}
     try:
-        long_hist = requests.get("https://raw.githubusercontent.com/obelixagency/quran-long-videos/main/long_history.json",
-                                 timeout=30).json()
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import state
+        long_hist = state.long_history()
     except Exception as e:  # noqa: BLE001
         long_hist, _ = {}, print(f"long_history.json: {type(e).__name__}")
     check_res, problems = {}, []

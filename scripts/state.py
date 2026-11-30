@@ -131,6 +131,31 @@ def push(files):
     return 0
 
 
+def read_key(full_key):
+    """Raw value of any key in the namespace (e.g. another repo's state), or None (missing / not configured)."""
+    cfg = config()
+    if not cfg:
+        return None
+    base, h = cfg
+    r = call("GET", f"{base}/values/{quote(full_key, safe='')}", h)
+    return None if r.status_code == 404 else r.content
+
+
+LONG_HISTORY_KEY = "quran-long-videos/long_history.json"
+LONG_HISTORY_RAW = "https://raw.githubusercontent.com/obelixagency/quran-long-videos/main/long_history.json"
+
+
+def long_history():
+    """History of quran-long-videos: from Cloudflare KV, the old copy in that repo only as a fallback."""
+    try:
+        b = read_key(LONG_HISTORY_KEY)
+        if b:
+            return json.loads(b)
+    except (RuntimeError, ValueError) as e:
+        print(f"long_history.json from KV: {type(e).__name__} – using the repo copy")
+    return requests.get(LONG_HISTORY_RAW, timeout=30).json()
+
+
 def saved_at(f):
     """UTC time of the last save of FILE to KV, or None (not configured / never saved to KV)."""
     cfg = config()
