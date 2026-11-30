@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PREFIX = "quran-reels/"
 BASELINE = ROOT / ".state_pulled.json"   # sha1 of what the job started with (not committed)
 NOT_CONFIGURED = 3
+READBACK_TRIES, READBACK_WAIT = 7, 15   # read-back retries (s) while the edge cache catches up
 
 # every file a workflow used to commit after a run
 FILES = ["history.json", "history_en.json", "shorts_history.json", "posts_history.json",
@@ -111,12 +112,19 @@ def push(files):
             continue
         meta = {"saved_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "run": os.getenv("GITHUB_RUN_ID", "")}
-        call("PUT", key_url(base, "values", f), h,
-             files={"value": (f, data, "application/octet-stream"), "metadata": (None, json.dumps(meta))})
-        # read it back so a broken save never passes silently
-        back = call("GET", key_url(base, "values", f), h)
-        if back.status_code == 404 or sha1(back.content) != sha1(data):
-            raise RuntimeError(f"{f}: read-back from KV does not match what was saved")
+        put = call("PUT", key_url(base, "values", f), h,
+                   files={"value": (f, data, "application/octet-stream"), "metadata": (None, json.dumps(meta))})
+        if not (put.json() or {}).get("success"):
+            raise RuntimeError(f"{f}: Cloudflare did not confirm the save")
+        # read it back so a broken save never passes silently. KV is eventually consistent: a key this job
+        # read at its start can be served from Cloudflare's edge cache for up to 60 s, so wait up to ~90 s.
+        for attempt in range(READBACK_TRIES):
+            back = call("GET", key_url(base, "values", f), h)
+            if back.status_code != 404 and sha1(back.content) == sha1(data):
+                break
+            time.sleep(READBACK_WAIT)
+        else:
+            raise RuntimeError(f"{f}: read-back from KV still differs after {READBACK_TRIES * READBACK_WAIT} s")
         baseline[f] = sha1(data)
         print(f"  {f}: saved to KV ({len(data):,} bytes)")
     BASELINE.write_text(json.dumps(baseline))
