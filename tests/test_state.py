@@ -169,9 +169,7 @@ def test_long_history_comes_from_kv(kv, monkeypatch):
     assert state.long_history()["videos"][0]["video_id"] == "kv"
 
 
-def test_long_history_falls_back_to_the_repo_copy(kv, monkeypatch):
-    class R:
-        def json(self):
-            return {"videos": [{"video_id": "raw"}]}
-    monkeypatch.setattr(state.requests, "get", lambda *a, **k: R())
-    assert state.long_history()["videos"][0]["video_id"] == "raw"
+def test_long_history_missing_from_kv_fails_loudly(kv, monkeypatch):
+    monkeypatch.setattr(state.requests, "get", lambda *a, **k: pytest.fail("no raw copy any more"))
+    with pytest.raises(RuntimeError):
+        state.long_history()
