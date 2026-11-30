@@ -129,3 +129,34 @@ def test_watchdog_ignores_git_commits(kv, monkeypatch):
     since = dt.datetime(2026, 11, 26, 21, 2, tzinfo=dt.timezone.utc)
     monkeypatch.setattr(wd.requests, "get", lambda *a, **k: pytest.fail("git is not consulted any more"))
     assert wd.posted_since("history.json", since) is False
+
+
+def test_push_waits_for_the_edge_cache(kv):
+    """KV served the old value for a while after a save (eventual consistency) – that is not a failure."""
+    fake, root = kv
+    (root / "promoted_long.json").write_text('{"done": ["a"]}')
+    assert state.main(["pull", "promoted_long.json"]) == 0
+    stale = {"left": 2}
+    real = state.requests.request
+
+    def lagging(method, url, **kw):
+        r = real(method, url, **kw)
+        if method == "GET" and "/values/" in url and stale["left"] > 0:
+            stale["left"] -= 1
+            return Resp(200, b'{"done": ["a"]}')
+        return r
+
+    state.requests.request = lagging
+    (root / "promoted_long.json").write_text('{"done": ["a", "b"]}')
+    assert state.main(["push", "promoted_long.json"]) == 0
+    assert stale["left"] == 0
+
+
+def test_push_fails_if_kv_never_shows_the_new_value(kv):
+    fake, root = kv
+    (root / "promoted_long.json").write_text('{"done": []}')
+    assert state.main(["pull", "promoted_long.json"]) == 0
+    real = state.requests.request
+    state.requests.request = lambda m, u, **kw: (Resp(200, b"old") if m == "GET" and "/values/" in u else real(m, u, **kw))
+    (root / "promoted_long.json").write_text('{"done": ["x"]}')
+    assert state.main(["push", "promoted_long.json"]) == 1
