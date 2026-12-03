@@ -133,7 +133,9 @@ jobs:
             out_en/plan.json
             !out/.tiktok_refresh_token
             !**/.credentials/**
-          retention-days: 14
+          # 7 days when the run published and finished cleanly; 14 days when the file may still be needed
+          # for a manual upload (publish=false run, or a failed run)
+          retention-days: ${{ ((github.event_name == 'schedule' || inputs.publish == 'true') && job.status == 'success') && 7 || 14 }}
 
       - name: TikTok caption (summary + GitHub notification)
         # off while TikTok is paused: set the repo variable TIKTOK_ON=true to turn it back on
